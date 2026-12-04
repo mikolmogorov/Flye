@@ -11,6 +11,7 @@
 
 #include "../common/config.h"
 #include "../common/logger.h"
+#include "../common/parallel.h"
 #include "chimera.h"
 
 
@@ -69,12 +70,31 @@ void ChimeraDetector::estimateGlobalCoverage()
 	
 	//std::ofstream fout("../cov_hist.txt");
 
-	int64_t sum = 0;
-	int64_t num = 0;
+	//sample reads first, then compute their overlaps in parallel;
+	//results are cached inside the overlap container
+	std::vector<FastaRecord::Id> sampledReads;
 	for (const auto& seq : _seqContainer.iterSeqs())
 	{
 		if (rand() % sampleRate) continue;
-		auto coverage = this->getReadCoverage(seq.id, _ovlpContainer.lazySeqOverlaps(seq.id));
+		//a thread's first overlap query draws from rand() (ThreadMemPool
+		//in sequence/alignment.cpp), so the first one is made here, where
+		//it used to happen, to keep the sampled reads unchanged
+		if (sampledReads.empty()) _ovlpContainer.lazySeqOverlaps(seq.id);
+		sampledReads.push_back(seq.id);
+	}
+	std::function<void(const FastaRecord::Id&)> computeOverlaps =
+	[this] (const FastaRecord::Id& seqId)
+	{
+		_ovlpContainer.lazySeqOverlaps(seqId);
+	};
+	processInParallel(sampledReads, computeOverlaps,
+					  Parameters::get().numThreads, false);
+
+	int64_t sum = 0;
+	int64_t num = 0;
+	for (const auto& seqId : sampledReads)
+	{
+		auto coverage = this->getReadCoverage(seqId, _ovlpContainer.lazySeqOverlaps(seqId));
 		bool nonZero = false;
 		for (auto c : coverage) nonZero |= (c != 0);
 		if (!nonZero) continue;
