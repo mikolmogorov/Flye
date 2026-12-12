@@ -243,7 +243,7 @@ class JobFinalize(Job):
         scaffolds = scf.generate_scaffolds(self.contigs_file, scf_links,
                                            self.out_files["assembly"])
 
-        #create the scaffolds.fasta symlink for backward compatability
+        #create the scaffolds.fasta symlink for backward compatibility
         #try:
         #    if os.path.lexists(self.out_files["scaffolds"]):
         #        os.remove(self.out_files["scaffolds"])
