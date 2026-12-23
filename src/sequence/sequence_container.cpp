@@ -322,7 +322,7 @@ void SequenceContainer::validateSequence(std::string& sequence)
 	const std::string VALID_CHARS = "ACGT";
 	for (size_t i = 0; i < sequence.length(); ++i)
 	{
-		if (DnaSequence::dnaToId(sequence[i]) == -1U)
+		if (DnaSequence::dnaToId(sequence[i]) == static_cast<size_t>(-1))
 		{
 			sequence[i] = VALID_CHARS[rand() % 4];
 		}
